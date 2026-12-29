@@ -258,6 +258,65 @@ const level3Data = {
   ],
 };
 
+const level4Data = {
+  platforms: [
+    { x: 0, y: 440, w: 210, h: 120, type: "ice" },
+    { x: 300, y: 390, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 480, y: 340, w: 95, h: 24, type: "moving", baseX: 480, range: 65, speed: 2.2, dir: 1 },
+    { x: 700, y: 370, w: 160, h: 190, type: "ice" },
+    { x: 960, y: 315, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 1150, y: 355, w: 175, h: 205, type: "ice" },
+    { x: 1425, y: 395, w: 95, h: 24, type: "moving", baseX: 1425, range: 75, speed: 2.4, dir: 1 },
+    { x: 1640, y: 335, w: 165, h: 225, type: "ice" },
+    { x: 1900, y: 285, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 2090, y: 345, w: 185, h: 215, type: "ice" },
+    { x: 2380, y: 385, w: 100, h: 24, type: "moving", baseX: 2380, range: 85, speed: 2.5, dir: 1 },
+    { x: 2600, y: 325, w: 170, h: 235, type: "ice" },
+    { x: 2870, y: 275, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 3060, y: 330, w: 160, h: 230, type: "ice" },
+    { x: 3320, y: 275, w: 280, h: 285, type: "ice" },
+  ],
+  spikes: [
+    { x: 755, y: 352, w: 48, h: 18 },
+    { x: 1210, y: 337, w: 54, h: 18 },
+    { x: 1700, y: 317, w: 48, h: 18 },
+    { x: 2660, y: 307, w: 54, h: 18 },
+  ],
+  crystals: [
+    { x: 345, y: 345 }, { x: 525, y: 290 }, { x: 810, y: 325 }, { x: 1005, y: 270 },
+    { x: 1270, y: 310 }, { x: 1470, y: 345 }, { x: 1755, y: 290 }, { x: 1945, y: 240 },
+    { x: 2215, y: 300 }, { x: 2430, y: 335 }, { x: 2915, y: 230 }, { x: 3370, y: 230 },
+  ],
+  heatSources: [
+    { x: 815, y: 320, r: 18, label: "Alpine Thermal" },
+    { x: 1285, y: 305, r: 18, label: "Crevasse Vent" },
+    { x: 2230, y: 295, r: 18, label: "Glacier Ridge Core" },
+    { x: 3175, y: 280, r: 18, label: "Summit Geothermal" },
+  ],
+  mirrors: [
+    { cx: 730, cy: 170, length: 76, angle: 0.68 },
+    { cx: 1190, cy: 160, length: 76, angle: 0.68 },
+    { cx: 2130, cy: 155, length: 76, angle: 0.68 },
+    { cx: 3095, cy: 150, length: 76, angle: 0.68 },
+  ],
+  iceWalls: [
+    { x: 1315, y: 230, w: 24, h: 125, melted: false, progress: 0 },
+    { x: 2260, y: 220, w: 24, h: 125, melted: false, progress: 0 },
+    { x: 3205, y: 205, w: 24, h: 125, melted: false, progress: 0 },
+  ],
+  solidBarriers: [
+    { x: 775, y: 260, w: 22, h: 110 },
+    { x: 1245, y: 245, w: 22, h: 110 },
+    { x: 2185, y: 235, w: 22, h: 110 },
+    { x: 3130, y: 220, w: 22, h: 110 },
+  ],
+  snowObstacles: [
+    { x: 1170, y: 341, r: 14, minX: 1155, maxX: 1305, vx: 130 },
+    { x: 2110, y: 331, r: 14, minX: 2095, maxX: 2250, vx: 145 },
+    { x: 3350, y: 261, r: 15, minX: 3330, maxX: 3430, vx: 150 },
+  ],
+};
+
 let platforms = [];
 let spikes = [];
 let crystals = [];
@@ -303,10 +362,10 @@ function loadLevel(lvl) {
   player.checkpointX = 80;
   player.checkpointY = 360;
   levelTime = 0;
-  timeLimit = lvl === 3 ? 180 : lvl === 2 ? 150 : 120;
+  timeLimit = lvl === 4 ? 200 : lvl === 3 ? 180 : lvl === 2 ? 150 : 120;
   if (lvl === 1) score = 0;
 
-  const data = lvl === 3 ? level3Data : lvl === 2 ? level2Data : level1Data;
+  const data = lvl === 4 ? level4Data : lvl === 3 ? level3Data : lvl === 2 ? level2Data : level1Data;
   platforms = data.platforms.map((p) => ({ ...p }));
   spikes = data.spikes.map((s) => ({ ...s }));
   crystals = data.crystals.map((c) => ({ ...c, collected: false }));
@@ -340,7 +399,7 @@ startBtn.addEventListener("click", () => {
 });
 
 nextLevelBtn.addEventListener("click", () => {
-  loadLevel(currentLevel < 3 ? currentLevel + 1 : 1);
+  loadLevel(currentLevel < 4 ? currentLevel + 1 : 1);
 });
 
 function spawnParticles(x, y, color, count = 8, speed = 80) {
@@ -634,7 +693,7 @@ function update(dt) {
     overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE!`;
     overlayDesc.textContent = `Clear Time: ${mins}:${secs} | Score: ${score} (+${timeBonus} time bonus) | Crystals: ${collected}/${crystals.length} | Heat Sources: ${heatSources.length}/${heatSources.length}`;
     startBtn.textContent = "Replay";
-    nextLevelBtn.style.display = currentLevel < 3 ? "inline-block" : "none";
+    nextLevelBtn.style.display = currentLevel < 4 ? "inline-block" : "none";
     overlay.classList.remove("hidden");
   }
 
