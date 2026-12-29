@@ -60,67 +60,99 @@ const snowflakes = Array.from({ length: 110 }, () => ({
 
 let particles = [];
 
-// Level definition: Frozen Ridge (0..1400) -> Dark Ice Caves (1400..2950) -> Summit Beacon (2950..3600)
-const platforms = [
-  // Starting Frozen Ridge
-  { x: 0, y: 440, w: 340, h: 120, type: "ice" },
-  { x: 400, y: 390, w: 170, h: 28, type: "ice" },
-  { x: 630, y: 340, w: 160, h: 28, type: "crumble", timer: 0, broken: false },
-  { x: 850, y: 370, w: 220, h: 190, type: "ice" },
-  { x: 1130, y: 310, w: 160, h: 26, type: "ice" },
+// Level 1 & Level 2 definitions
+const level1Data = {
+  platforms: [
+    { x: 0, y: 440, w: 340, h: 120, type: "ice" },
+    { x: 400, y: 390, w: 170, h: 28, type: "ice" },
+    { x: 630, y: 340, w: 160, h: 28, type: "crumble", timer: 0, broken: false },
+    { x: 850, y: 370, w: 220, h: 190, type: "ice" },
+    { x: 1130, y: 310, w: 160, h: 26, type: "ice" },
+    { x: 1360, y: 360, w: 260, h: 200, type: "cave" },
+    { x: 1680, y: 410, w: 140, h: 26, type: "crumble", timer: 0, broken: false },
+    { x: 1880, y: 350, w: 150, h: 26, type: "moving", baseX: 1880, range: 90, speed: 1.5, dir: 1 },
+    { x: 2150, y: 300, w: 210, h: 240, type: "cave" },
+    { x: 2420, y: 370, w: 150, h: 26, type: "ice" },
+    { x: 2630, y: 310, w: 150, h: 26, type: "crumble", timer: 0, broken: false },
+    { x: 2840, y: 360, w: 190, h: 200, type: "cave" },
+    { x: 3090, y: 310, w: 140, h: 26, type: "ice" },
+    { x: 3280, y: 270, w: 320, h: 290, type: "ice" },
+  ],
+  spikes: [
+    { x: 920, y: 352, w: 48, h: 18 },
+    { x: 1470, y: 342, w: 60, h: 18 },
+    { x: 2230, y: 282, w: 54, h: 18 },
+    { x: 2900, y: 342, w: 54, h: 18 },
+  ],
+  crystals: [
+    { x: 240, y: 395 }, { x: 485, y: 345 }, { x: 710, y: 295 }, { x: 1010, y: 325 },
+    { x: 1210, y: 265 }, { x: 1430, y: 315 }, { x: 1750, y: 365 }, { x: 1960, y: 300 },
+    { x: 2300, y: 255 }, { x: 2495, y: 325 }, { x: 2705, y: 265 }, { x: 3160, y: 265 },
+  ],
+  heatSources: [
+    { x: 1540, y: 318, r: 18, label: "Geothermal Vent" },
+    { x: 2510, y: 328, r: 18, label: "Thermal Core" },
+  ],
+  mirrors: [
+    { x1: 1440, y1: 170, x2: 1500, y2: 220 },
+    { x1: 2440, y1: 165, x2: 2505, y2: 215 },
+  ],
+  iceWalls: [
+    { x: 1600, y: 240, w: 24, h: 120, melted: false, progress: 0 },
+    { x: 2590, y: 230, w: 24, h: 140, melted: false, progress: 0 },
+  ],
+};
 
-  // Cave Entrance & Dark Caves
-  { x: 1360, y: 360, w: 260, h: 200, type: "cave" },
-  { x: 1680, y: 410, w: 140, h: 26, type: "crumble", timer: 0, broken: false },
-  { x: 1880, y: 350, w: 150, h: 26, type: "moving", baseX: 1880, range: 90, speed: 1.5, dir: 1 },
-  { x: 2150, y: 300, w: 210, h: 240, type: "cave" },
-  { x: 2420, y: 370, w: 150, h: 26, type: "ice" },
-  { x: 2630, y: 310, w: 150, h: 26, type: "crumble", timer: 0, broken: false },
-  { x: 2840, y: 360, w: 190, h: 200, type: "cave" },
+const level2Data = {
+  platforms: [
+    { x: 0, y: 450, w: 240, h: 120, type: "ice" },
+    { x: 330, y: 400, w: 95, h: 24, type: "ice" },
+    { x: 515, y: 345, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 700, y: 380, w: 105, h: 24, type: "ice" },
+    { x: 900, y: 320, w: 95, h: 24, type: "moving", baseX: 900, range: 75, speed: 2.1, dir: 1 },
+    { x: 1120, y: 360, w: 180, h: 200, type: "cave" },
+    { x: 1410, y: 410, w: 95, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 1610, y: 350, w: 110, h: 24, type: "ice" },
+    { x: 1820, y: 295, w: 95, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 2020, y: 355, w: 190, h: 210, type: "cave" },
+    { x: 2320, y: 395, w: 100, h: 24, type: "moving", baseX: 2320, range: 85, speed: 2.3, dir: 1 },
+    { x: 2540, y: 330, w: 100, h: 24, type: "ice" },
+    { x: 2745, y: 275, w: 95, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 2950, y: 340, w: 160, h: 220, type: "cave" },
+    { x: 3240, y: 280, w: 360, h: 280, type: "ice" },
+  ],
+  spikes: [
+    { x: 1185, y: 342, w: 48, h: 18 },
+    { x: 2090, y: 337, w: 54, h: 18 },
+    { x: 3010, y: 322, w: 48, h: 18 },
+  ],
+  crystals: [
+    { x: 375, y: 355 }, { x: 560, y: 300 }, { x: 750, y: 335 }, { x: 945, y: 270 },
+    { x: 1260, y: 315 }, { x: 1455, y: 365 }, { x: 1665, y: 305 }, { x: 1865, y: 250 },
+    { x: 2160, y: 310 }, { x: 2590, y: 285 }, { x: 2790, y: 230 }, { x: 3330, y: 235 },
+  ],
+  heatSources: [
+    { x: 1275, y: 310, r: 18, label: "Subglacial Vent" },
+    { x: 2180, y: 305, r: 18, label: "Magma Pocket" },
+    { x: 3085, y: 295, r: 18, label: "Abyssal Core" },
+  ],
+  mirrors: [
+    { x1: 1160, y1: 160, x2: 1225, y2: 210 },
+    { x1: 2060, y1: 155, x2: 2125, y2: 205 },
+    { x1: 2980, y1: 150, x2: 3045, y2: 200 },
+  ],
+  iceWalls: [
+    { x: 1320, y: 235, w: 24, h: 125, melted: false, progress: 0 },
+    { x: 2200, y: 230, w: 24, h: 125, melted: false, progress: 0 },
+    { x: 3100, y: 215, w: 24, h: 125, melted: false, progress: 0 },
+  ],
+};
 
-  // Exit & Summit Beacon
-  { x: 3090, y: 310, w: 140, h: 26, type: "ice" },
-  { x: 3280, y: 270, w: 320, h: 290, type: "ice" },
-];
-
-const spikes = [
-  { x: 920, y: 352, w: 48, h: 18 },
-  { x: 1470, y: 342, w: 60, h: 18 },
-  { x: 2230, y: 282, w: 54, h: 18 },
-  { x: 2900, y: 342, w: 54, h: 18 },
-];
-
-const initialCrystals = [
-  { x: 240, y: 395 },
-  { x: 485, y: 345 },
-  { x: 710, y: 295 },
-  { x: 1010, y: 325 },
-  { x: 1210, y: 265 },
-  { x: 1430, y: 315 },
-  { x: 1750, y: 365 },
-  { x: 1960, y: 300 },
-  { x: 2300, y: 255 },
-  { x: 2495, y: 325 },
-  { x: 2705, y: 265 },
-  { x: 3160, y: 265 },
-];
-
+let platforms = [];
+let spikes = [];
 let crystals = [];
-const initialHeatSources = [
-  { x: 1540, y: 318, r: 18, label: "Geothermal Vent" },
-  { x: 2510, y: 328, r: 18, label: "Thermal Core" },
-];
 let heatSources = [];
-
-// Reflective ice mirrors & meltable ice walls (sensor alignment puzzles)
-const mirrors = [
-  { x1: 1440, y1: 170, x2: 1500, y2: 220 }, // Cave 1 angled ice mirror
-  { x1: 2440, y1: 165, x2: 2505, y2: 215 }, // Cave 2 angled ice mirror
-];
-const initialIceWalls = [
-  { x: 1600, y: 240, w: 24, h: 120, melted: false, progress: 0 },
-  { x: 2590, y: 230, w: 24, h: 140, melted: false, progress: 0 },
-];
+let mirrors = [];
 let iceWalls = [];
 const beacon = { x: 3440, y: 195, w: 44, h: 75 };
 
@@ -160,28 +192,14 @@ function loadLevel(lvl) {
   levelTime = 0;
   if (lvl === 1) score = 0;
 
-  platforms.forEach((p) => {
-    if (p.type === "crumble") {
-      p.timer = 0;
-      p.broken = false;
-    }
-    if (p.type === "moving") {
-      p.x = p.baseX;
-    }
-  });
-
-  crystals = initialCrystals.map((c) => ({ ...c, collected: false }));
-  heatSources = initialHeatSources.map((h) => ({
-    ...h,
-    x: lvl === 2 ? h.x + 120 : h.x,
-    discovered: false,
-    revealAlpha: 0,
-    indicatorTimer: 0,
-  }));
-  iceWalls = initialIceWalls.map((w) => ({
-    ...w,
-    x: lvl === 2 ? w.x - 40 : w.x,
-  }));
+  const data = lvl === 2 ? level2Data : level1Data;
+  platforms = data.platforms.map((p) => ({ ...p }));
+  spikes = data.spikes.map((s) => ({ ...s }));
+  crystals = data.crystals.map((c) => ({ ...c, collected: false }));
+  heatSources = data.heatSources.map((h) => ({ ...h, discovered: false, revealAlpha: 0, indicatorTimer: 0 }));
+  mirrors = data.mirrors.map((m) => ({ ...m }));
+  iceWalls = data.iceWalls.map((w) => ({ ...w }));
+  beacon.y = lvl === 2 ? 205 : 195;
   particles = [];
   cameraX = 0;
   gameState = "playing";
@@ -506,11 +524,14 @@ function drawBackground() {
   // Cave factor: 0 outside, 1 inside dark caves (x: 1340..3020)
   const caveFactor = getCaveFactor(player.x);
 
-  // Sky gradient
+  // Sky gradient (deeper indigo/violet abyss in Level 2)
   const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-  skyGrad.addColorStop(0, lerpColor("#0b1d33", "#04070d", caveFactor));
-  skyGrad.addColorStop(0.55, lerpColor("#163859", "#08101a", caveFactor));
-  skyGrad.addColorStop(1, lerpColor("#285c82", "#0b1522", caveFactor));
+  const topSky = currentLevel === 2 ? "#110d2e" : "#0b1d33";
+  const midSky = currentLevel === 2 ? "#1d1b4b" : "#163859";
+  const botSky = currentLevel === 2 ? "#2e3168" : "#285c82";
+  skyGrad.addColorStop(0, lerpColor(topSky, "#04070d", caveFactor));
+  skyGrad.addColorStop(0.55, lerpColor(midSky, "#08101a", caveFactor));
+  skyGrad.addColorStop(1, lerpColor(botSky, "#0b1522", caveFactor));
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, W, H);
 
