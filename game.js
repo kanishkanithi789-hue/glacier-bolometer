@@ -308,7 +308,14 @@ function loadLevel(lvl) {
   platforms = data.platforms.map((p) => ({ ...p }));
   spikes = data.spikes.map((s) => ({ ...s }));
   crystals = data.crystals.map((c) => ({ ...c, collected: false }));
-  heatSources = data.heatSources.map((h) => ({ ...h, discovered: false, revealAlpha: 0, indicatorTimer: 0 }));
+  heatSources = data.heatSources.map((h) => ({
+    ...h,
+    discovered: false,
+    revealAlpha: 0,
+    indicatorTimer: 0,
+    discoveryWave: 0,
+    beamFocused: false,
+  }));
   mirrors = data.mirrors.map((m) => ({ ...m }));
   iceWalls = data.iceWalls.map((w) => ({ ...w }));
   solidBarriers = (data.solidBarriers || []).map((b) => ({ ...b }));
@@ -632,13 +639,18 @@ function update(dt) {
 
   // Check if bolometer beam reaches any hidden heat sources or ice walls
   const segments = castBolometerBeam(sensorX, sensorY, mouse.angle, 720, 3);
+  for (const h of heatSources) h.beamFocused = false;
   for (const seg of segments) {
     for (const h of heatSources) {
-      if (!h.discovered && segmentCircleIntersect(seg.x1, seg.y1, seg.x2, seg.y2, h.x, h.y, h.r + 8)) {
-        h.discovered = true;
-        h.indicatorTimer = 2.6;
-        score += 250;
-        spawnParticles(h.x, h.y, "#fb923c", 18, 130);
+      if (segmentCircleIntersect(seg.x1, seg.y1, seg.x2, seg.y2, h.x, h.y, h.r + 12)) {
+        h.beamFocused = true;
+        if (!h.discovered) {
+          h.discovered = true;
+          h.indicatorTimer = 2.6;
+          h.discoveryWave = 1;
+          score += 250;
+          spawnParticles(h.x, h.y, "#fb923c", 22, 145);
+        }
       }
     }
     for (const w of iceWalls) {
@@ -658,6 +670,7 @@ function update(dt) {
     if (h.discovered) {
       h.revealAlpha = Math.min(1, h.revealAlpha + dt * 2.5);
       if (h.indicatorTimer > 0) h.indicatorTimer -= dt;
+      if (h.discoveryWave > 0) h.discoveryWave = Math.max(0, h.discoveryWave - dt * 1.4);
       if (Math.random() < dt * 6) {
         spawnParticles(h.x + (Math.random() - 0.5) * 14, h.y - 4, "#f97316", 1, 35);
       }
@@ -882,17 +895,45 @@ function drawHeatSources() {
     ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Discovery indicator ring & label (gradually obscured by drifting fog)
-    const fogObscure = getFogDensityAt(h.x, h.y - 20);
-    ctx.globalAlpha = h.revealAlpha * Math.max(0.12, 1 - fogObscure);
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#fdba74";
-    ctx.lineWidth = 1.5;
+    // Expanding discovery shockwave animation
+    if (h.discoveryWave > 0) {
+      const waveR = 14 + (1 - h.discoveryWave) * 58;
+      ctx.save();
+      ctx.globalAlpha = h.discoveryWave * 0.85;
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Discovery indicator ring & label (sensor beam cuts through drifting fog!)
+    const fogObscure = h.beamFocused ? 0 : getFogDensityAt(h.x, h.y - 20);
+    ctx.globalAlpha = h.revealAlpha * Math.max(0.15, 1 - fogObscure);
+    ctx.shadowBlur = h.beamFocused ? 12 : 0;
+    ctx.shadowColor = "#fb923c";
+    ctx.strokeStyle = h.beamFocused ? "#fef08a" : "#fdba74";
+    ctx.lineWidth = h.beamFocused ? 2.2 : 1.5;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.arc(h.x, h.y, 24, globalTime * 1.5, globalTime * 1.5 + Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Glowing target reticle brackets when sensor beam locks on through fog
+    if (h.beamFocused) {
+      const r = 30 + Math.sin(globalTime * 10) * 2;
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        ctx.beginPath();
+        ctx.moveTo(h.x + sx * r, h.y + sy * (r - 8));
+        ctx.lineTo(h.x + sx * r, h.y + sy * r);
+        ctx.lineTo(h.x + sx * (r - 8), h.y + sy * r);
+        ctx.stroke();
+      }
+    }
 
     ctx.font = "bold 12px Segoe UI, sans-serif";
     ctx.textAlign = "center";
