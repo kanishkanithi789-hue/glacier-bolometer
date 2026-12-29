@@ -101,6 +101,9 @@ const level1Data = {
     { x: 1600, y: 240, w: 24, h: 120, melted: false, progress: 0 },
     { x: 2590, y: 230, w: 24, h: 140, melted: false, progress: 0 },
   ],
+  solidBarriers: [
+    { x: 1495, y: 250, w: 22, h: 110 }, // Blocks direct low shot to Geothermal Vent; aim over or bounce!
+  ],
 };
 
 const level2Data = {
@@ -146,6 +149,11 @@ const level2Data = {
     { x: 2200, y: 230, w: 24, h: 125, melted: false, progress: 0 },
     { x: 3100, y: 215, w: 24, h: 125, melted: false, progress: 0 },
   ],
+  solidBarriers: [
+    { x: 1230, y: 250, w: 22, h: 110 }, // Blocks direct shot to Subglacial Vent across crevasse
+    { x: 2135, y: 245, w: 22, h: 110 }, // Blocks direct shot to Magma Pocket
+    { x: 3040, y: 235, w: 22, h: 105 }, // Blocks direct shot to Abyssal Core
+  ],
 };
 
 let platforms = [];
@@ -154,6 +162,7 @@ let crystals = [];
 let heatSources = [];
 let mirrors = [];
 let iceWalls = [];
+let solidBarriers = [];
 const beacon = { x: 3440, y: 195, w: 44, h: 75 };
 
 const player = {
@@ -199,6 +208,7 @@ function loadLevel(lvl) {
   heatSources = data.heatSources.map((h) => ({ ...h, discovered: false, revealAlpha: 0, indicatorTimer: 0 }));
   mirrors = data.mirrors.map((m) => ({ ...m }));
   iceWalls = data.iceWalls.map((w) => ({ ...w }));
+  solidBarriers = (data.solidBarriers || []).map((b) => ({ ...b }));
   beacon.y = lvl === 2 ? 205 : 195;
   particles = [];
   cameraX = 0;
@@ -387,6 +397,13 @@ function update(dt) {
     if (rectsOverlap(player.x, player.y, player.w, player.h, w.x, w.y, w.w, w.h)) {
       if (player.vx > 0) player.x = w.x - player.w;
       else if (player.vx < 0) player.x = w.x + w.w;
+      player.vx = 0;
+    }
+  }
+  for (const b of solidBarriers) {
+    if (rectsOverlap(player.x, player.y, player.w, player.h, b.x, b.y, b.w, b.h)) {
+      if (player.vx > 0) player.x = b.x - player.w;
+      else if (player.vx < 0) player.x = b.x + b.w;
       player.vx = 0;
     }
   }
@@ -853,6 +870,12 @@ function castBolometerBeam(originX, originY, angle, maxDist = 720, maxBounces = 
           return segments;
         }
       }
+      for (const b of solidBarriers) {
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          segments.push({ x1: cx, y1: cy, x2: x, y2: y, hit: true });
+          return segments;
+        }
+      }
     }
 
     if (!hit) {
@@ -1030,6 +1053,17 @@ function drawPuzzlesAndTutorials() {
     ctx.lineWidth = 2;
     ctx.fillRect(w.x, w.y, w.w, w.h);
     ctx.strokeRect(w.x, w.y, w.w, w.h);
+    ctx.restore();
+  }
+
+  // Solid Ice Barriers (block beams & movement)
+  for (const b of solidBarriers) {
+    ctx.save();
+    ctx.fillStyle = "#0f2942";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
     ctx.restore();
   }
 
