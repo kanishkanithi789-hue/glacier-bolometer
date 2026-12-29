@@ -16,6 +16,13 @@ const GRAVITY = 1550;
 
 // Input state
 const keys = {};
+const mouse = { x: W * 0.65, y: H * 0.45, angle: 0 };
+
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * W;
+  mouse.y = ((e.clientY - rect.top) / rect.height) * H;
+});
 window.addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
     e.preventDefault();
@@ -381,6 +388,14 @@ function update(dt) {
   // Smooth camera follow
   const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - W, player.x - W * 0.38));
   cameraX += (targetCamX - cameraX) * Math.min(1, dt * 7);
+
+  // Update bolometer aim angle toward mouse
+  const sensorX = player.x + player.w / 2;
+  const sensorY = player.y + 18;
+  const worldMouseX = mouse.x + cameraX;
+  const worldMouseY = mouse.y;
+  mouse.angle = Math.atan2(worldMouseY - sensorY, worldMouseX - sensorX);
+
   updateHUD();
 }
 
@@ -589,6 +604,78 @@ function drawBeacon() {
   ctx.restore();
 }
 
+function castBolometerBeam(originX, originY, angle, maxDist = 700) {
+  const step = 8;
+  const dx = Math.cos(angle) * step;
+  const dy = Math.sin(angle) * step;
+  let x = originX;
+  let y = originY;
+
+  for (let d = 0; d < maxDist; d += step) {
+    x += dx;
+    y += dy;
+    if (x < 0 || x > WORLD_WIDTH || y < 0 || y > H) {
+      return { endX: x, endY: y, hit: true };
+    }
+    for (const p of platforms) {
+      if (p.broken) continue;
+      if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
+        return { endX: x, endY: y, hit: true };
+      }
+    }
+  }
+  return { endX: x, endY: y, hit: false };
+}
+
+function drawBolometer() {
+  const originX = player.x + player.w / 2;
+  const originY = player.y + 18;
+  const beam = castBolometerBeam(originX, originY, mouse.angle, 720);
+
+  ctx.save();
+
+  // Outer glowing beam
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(beam.endX, beam.endY);
+  ctx.stroke();
+
+  // Core radiant beam
+  const beamGrad = ctx.createLinearGradient(originX, originY, beam.endX, beam.endY);
+  beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+  beamGrad.addColorStop(0.5, "rgba(103, 232, 249, 0.8)");
+  beamGrad.addColorStop(1, "rgba(56, 189, 248, 0.15)");
+  ctx.strokeStyle = beamGrad;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(beam.endX, beam.endY);
+  ctx.stroke();
+
+  // Impact glow
+  if (beam.hit) {
+    ctx.shadowColor = "#67e8f9";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.arc(beam.endX, beam.endY, 5 + Math.sin(globalTime * 14) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Rotating bolometer sensor housing
+  ctx.translate(originX, originY);
+  ctx.rotate(mouse.angle);
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(-4, -5, 16, 10);
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillRect(10, -3, 5, 6);
+
+  ctx.restore();
+}
+
 function drawPlayer() {
   if (player.invulnTimer > 0 && Math.floor(globalTime * 16) % 2 === 0) return;
 
@@ -681,6 +768,7 @@ function render() {
   drawCrystals();
   drawBeacon();
   drawPlayer();
+  drawBolometer();
   drawParticles();
   ctx.restore();
 
