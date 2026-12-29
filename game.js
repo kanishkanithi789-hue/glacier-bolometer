@@ -121,6 +121,10 @@ const level1Data = {
   solidBarriers: [
     { x: 1495, y: 250, w: 22, h: 110 }, // Blocks direct low shot to Geothermal Vent; aim over or bounce!
   ],
+  snowObstacles: [
+    { x: 900, y: 356, r: 14, minX: 860, maxX: 1050, vx: 95 },
+    { x: 2200, y: 286, r: 14, minX: 2165, maxX: 2345, vx: 110 },
+  ],
 };
 
 const level2Data = {
@@ -171,6 +175,11 @@ const level2Data = {
     { x: 2135, y: 245, w: 22, h: 110 }, // Blocks direct shot to Magma Pocket
     { x: 3040, y: 235, w: 22, h: 105 }, // Blocks direct shot to Abyssal Core
   ],
+  snowObstacles: [
+    { x: 1150, y: 346, r: 14, minX: 1135, maxX: 1285, vx: 115 },
+    { x: 2050, y: 341, r: 14, minX: 2035, maxX: 2195, vx: 125 },
+    { x: 3270, y: 266, r: 15, minX: 3255, maxX: 3410, vx: 135 },
+  ],
 };
 
 let platforms = [];
@@ -180,6 +189,7 @@ let heatSources = [];
 let mirrors = [];
 let iceWalls = [];
 let solidBarriers = [];
+let snowObstacles = [];
 const beacon = { x: 3440, y: 195, w: 44, h: 75 };
 
 const player = {
@@ -226,6 +236,7 @@ function loadLevel(lvl) {
   mirrors = data.mirrors.map((m) => ({ ...m }));
   iceWalls = data.iceWalls.map((w) => ({ ...w }));
   solidBarriers = (data.solidBarriers || []).map((b) => ({ ...b }));
+  snowObstacles = (data.snowObstacles || []).map((o) => ({ ...o, rot: 0 }));
   beacon.y = lvl === 2 ? 205 : 195;
   particles = [];
   cameraX = 0;
@@ -331,13 +342,31 @@ function update(dt) {
   // Update moving & crumbling platforms
   for (const p of platforms) {
     if (p.type === "moving") {
+      p.prevX = p.x;
       p.x = p.baseX + Math.sin(globalTime * p.speed) * p.range;
+      p.dx = p.x - p.prevX;
     } else if (p.type === "crumble" && !p.broken && p.timer > 0) {
       p.timer += dt;
       if (p.timer > 0.55) {
         p.broken = true;
         spawnParticles(p.x + p.w / 2, p.y + 10, "#9be7ff", 12, 110);
       }
+    }
+  }
+
+  // Update dangerous snow obstacles
+  for (const o of snowObstacles) {
+    o.x += o.vx * dt;
+    o.rot += (o.vx * dt) / o.r;
+    if (o.x - o.r < o.minX) {
+      o.x = o.minX + o.r;
+      o.vx = Math.abs(o.vx);
+    } else if (o.x + o.r > o.maxX) {
+      o.x = o.maxX - o.r;
+      o.vx = -Math.abs(o.vx);
+    }
+    if (circleRectOverlap(o.x, o.y, o.r - 2, player.x + 3, player.y + 3, player.w - 6, player.h - 4)) {
+      damagePlayer();
     }
   }
 
@@ -440,6 +469,9 @@ function update(dt) {
         }
         player.vy = 0;
         player.onGround = true;
+        if (p.type === "moving" && p.dx) {
+          player.x += p.dx;
+        }
         if (p.type === "crumble" && p.timer === 0) {
           p.timer = 0.01;
         }
@@ -552,6 +584,14 @@ function update(dt) {
 
 function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}
+
+function circleRectOverlap(cx, cy, cr, rx, ry, rw, rh) {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= cr * cr;
 }
 
 function drawBackground() {
@@ -1118,6 +1158,24 @@ function drawPuzzlesAndTutorials() {
     ctx.lineWidth = 2;
     ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.restore();
+  }
+
+  // Dangerous rolling snow obstacles
+  for (const o of snowObstacles) {
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.rotate(o.rot);
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.arc(0, 0, o.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(-3, -o.r + 3, 6, 4);
+    ctx.fillRect(-3, o.r - 7, 6, 4);
     ctx.restore();
   }
 
