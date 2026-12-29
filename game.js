@@ -105,6 +105,17 @@ const initialHeatSources = [
   { x: 2510, y: 328, r: 18, label: "Thermal Core" },
 ];
 let heatSources = [];
+
+// Reflective ice mirrors & meltable ice walls (sensor alignment puzzles)
+const mirrors = [
+  { x1: 1440, y1: 170, x2: 1500, y2: 220 }, // Cave 1 angled ice mirror
+  { x1: 2440, y1: 165, x2: 2505, y2: 215 }, // Cave 2 angled ice mirror
+];
+const initialIceWalls = [
+  { x: 1600, y: 240, w: 24, h: 120, melted: false, progress: 0 },
+  { x: 2590, y: 230, w: 24, h: 140, melted: false, progress: 0 },
+];
+let iceWalls = [];
 const beacon = { x: 3440, y: 195, w: 44, h: 75 };
 
 const player = {
@@ -149,6 +160,7 @@ function resetGame() {
 
   crystals = initialCrystals.map((c) => ({ ...c, collected: false }));
   heatSources = initialHeatSources.map((h) => ({ ...h, discovered: false, revealAlpha: 0, indicatorTimer: 0 }));
+  iceWalls = initialIceWalls.map((w) => ({ ...w }));
   particles = [];
   cameraX = 0;
   gameState = "playing";
@@ -325,6 +337,14 @@ function update(dt) {
       player.vx = 0;
     }
   }
+  for (const w of iceWalls) {
+    if (w.melted) continue;
+    if (rectsOverlap(player.x, player.y, player.w, player.h, w.x, w.y, w.w, w.h)) {
+      if (player.vx > 0) player.x = w.x - player.w;
+      else if (player.vx < 0) player.x = w.x + w.w;
+      player.vx = 0;
+    }
+  }
 
   // Move Y & collide
   const prevOnGround = player.onGround;
@@ -406,14 +426,29 @@ function update(dt) {
   const worldMouseY = mouse.y;
   mouse.angle = Math.atan2(worldMouseY - sensorY, worldMouseX - sensorX);
 
-  // Check if bolometer beam reaches any hidden heat sources
-  const beam = castBolometerBeam(sensorX, sensorY, mouse.angle, 720);
-  for (const h of heatSources) {
-    if (!h.discovered && segmentCircleIntersect(sensorX, sensorY, beam.endX, beam.endY, h.x, h.y, h.r + 8)) {
-      h.discovered = true;
-      h.indicatorTimer = 2.6;
-      spawnParticles(h.x, h.y, "#fb923c", 18, 130);
+  // Check if bolometer beam reaches any hidden heat sources or ice walls
+  const segments = castBolometerBeam(sensorX, sensorY, mouse.angle, 720, 3);
+  for (const seg of segments) {
+    for (const h of heatSources) {
+      if (!h.discovered && segmentCircleIntersect(seg.x1, seg.y1, seg.x2, seg.y2, h.x, h.y, h.r + 8)) {
+        h.discovered = true;
+        h.indicatorTimer = 2.6;
+        spawnParticles(h.x, h.y, "#fb923c", 18, 130);
+      }
     }
+    for (const w of iceWalls) {
+      if (!w.melted && seg.hit && seg.x2 >= w.x - 4 && seg.x2 <= w.x + w.w + 4 && seg.y2 >= w.y - 4 && seg.y2 <= w.y + w.h + 4) {
+        w.progress += dt;
+        if (Math.random() < dt * 12) spawnParticles(seg.x2, seg.y2, "#bae6fd", 2, 60);
+        if (w.progress >= 0.45) {
+          w.melted = true;
+          spawnParticles(w.x + w.w / 2, w.y + w.h / 2, "#7dd3fc", 20, 140);
+        }
+      }
+    }
+  }
+
+  for (const h of heatSources) {
     if (h.discovered) {
       h.revealAlpha = Math.min(1, h.revealAlpha + dt * 2.5);
       if (h.indicatorTimer > 0) h.indicatorTimer -= dt;
@@ -693,65 +728,130 @@ function drawBeacon() {
   ctx.restore();
 }
 
-function castBolometerBeam(originX, originY, angle, maxDist = 700) {
-  const step = 8;
-  const dx = Math.cos(angle) * step;
-  const dy = Math.sin(angle) * step;
-  let x = originX;
-  let y = originY;
+function castBolometerBeam(originX, originY, angle, maxDist = 720, maxBounces = 3) {
+  const segments = [];
+  let cx = originX;
+  let cy = originY;
+  let dx = Math.cos(angle);
+  let dy = Math.sin(angle);
+  let remaining = maxDist;
+  const step = 6;
 
-  for (let d = 0; d < maxDist; d += step) {
-    x += dx;
-    y += dy;
-    if (x < 0 || x > WORLD_WIDTH || y < 0 || y > H) {
-      return { endX: x, endY: y, hit: true };
-    }
-    for (const p of platforms) {
-      if (p.broken) continue;
-      if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
-        return { endX: x, endY: y, hit: true };
+  for (let b = 0; b <= maxBounces && remaining > 0; b++) {
+    let x = cx;
+    let y = cy;
+    let hit = false;
+
+    for (let d = 0; d < remaining; d += step) {
+      const nx = x + dx * step;
+      const ny = y + dy * step;
+
+      // Check reflective ice mirrors
+      let bounced = false;
+      for (const m of mirrors) {
+        const hitPt = lineIntersect(x, y, nx, ny, m.x1, m.y1, m.x2, m.y2);
+        if (hitPt) {
+          segments.push({ x1: cx, y1: cy, x2: hitPt.x, y2: hitPt.y, hit: true });
+          const mx = m.x2 - m.x1;
+          const my = m.y2 - m.y1;
+          const len = Math.hypot(mx, my) || 1;
+          let normX = -my / len;
+          let normY = mx / len;
+          if (dx * normX + dy * normY > 0) {
+            normX = -normX;
+            normY = -normY;
+          }
+          const dot = dx * normX + dy * normY;
+          dx = dx - 2 * dot * normX;
+          dy = dy - 2 * dot * normY;
+          cx = hitPt.x + dx * 4;
+          cy = hitPt.y + dy * 4;
+          remaining -= d;
+          bounced = true;
+          break;
+        }
+      }
+      if (bounced) {
+        hit = true;
+        break;
+      }
+
+      x = nx;
+      y = ny;
+
+      if (x < 0 || x > WORLD_WIDTH || y < 0 || y > H) {
+        segments.push({ x1: cx, y1: cy, x2: x, y2: y, hit: true });
+        return segments;
+      }
+      for (const p of platforms) {
+        if (!p.broken && x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
+          segments.push({ x1: cx, y1: cy, x2: x, y2: y, hit: true });
+          return segments;
+        }
+      }
+      for (const w of iceWalls) {
+        if (!w.melted && x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) {
+          segments.push({ x1: cx, y1: cy, x2: x, y2: y, hit: true });
+          return segments;
+        }
       }
     }
+
+    if (!hit) {
+      segments.push({ x1: cx, y1: cy, x2: x, y2: y, hit: false });
+      break;
+    }
   }
-  return { endX: x, endY: y, hit: false };
+  return segments;
+}
+
+function lineIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
+  const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+  if (Math.abs(denom) < 1e-6) return null;
+  const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom;
+  const u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denom;
+  if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+    return { x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) };
+  }
+  return null;
 }
 
 function drawBolometer() {
   const originX = player.x + player.w / 2;
   const originY = player.y + 18;
-  const beam = castBolometerBeam(originX, originY, mouse.angle, 720);
+  const segments = castBolometerBeam(originX, originY, mouse.angle, 720, 3);
 
   ctx.save();
 
-  // Outer glowing beam
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
-  ctx.lineWidth = 10;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(originX, originY);
-  ctx.lineTo(beam.endX, beam.endY);
-  ctx.stroke();
-
-  // Core radiant beam
-  const beamGrad = ctx.createLinearGradient(originX, originY, beam.endX, beam.endY);
-  beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
-  beamGrad.addColorStop(0.5, "rgba(103, 232, 249, 0.8)");
-  beamGrad.addColorStop(1, "rgba(56, 189, 248, 0.15)");
-  ctx.strokeStyle = beamGrad;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(originX, originY);
-  ctx.lineTo(beam.endX, beam.endY);
-  ctx.stroke();
-
-  // Impact glow
-  if (beam.hit) {
-    ctx.shadowColor = "#67e8f9";
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = "#e0f2fe";
+  for (const seg of segments) {
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(beam.endX, beam.endY, 5 + Math.sin(globalTime * 14) * 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x2, seg.y2);
+    ctx.stroke();
+
+    const beamGrad = ctx.createLinearGradient(seg.x1, seg.y1, seg.x2, seg.y2);
+    beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+    beamGrad.addColorStop(0.5, "rgba(103, 232, 249, 0.85)");
+    beamGrad.addColorStop(1, "rgba(56, 189, 248, 0.25)");
+    ctx.strokeStyle = beamGrad;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x2, seg.y2);
+    ctx.stroke();
+
+    if (seg.hit) {
+      ctx.shadowColor = "#67e8f9";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#e0f2fe";
+      ctx.beginPath();
+      ctx.arc(seg.x2, seg.y2, 4.5 + Math.sin(globalTime * 14) * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
   }
 
   // Rotating bolometer sensor housing
@@ -847,12 +947,51 @@ function drawParticles() {
   }
 }
 
+function drawPuzzlesAndTutorials() {
+  // Reflective Ice Mirrors
+  for (const m of mirrors) {
+    ctx.save();
+    ctx.shadowColor = "#7dd3fc";
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = "#e0f7ff";
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(m.x1, m.y1);
+    ctx.lineTo(m.x2, m.y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Meltable Ice Walls
+  for (const w of iceWalls) {
+    if (w.melted) continue;
+    ctx.save();
+    ctx.fillStyle = "rgba(125, 211, 252, 0.55)";
+    ctx.strokeStyle = "#bae6fd";
+    ctx.lineWidth = 2;
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.strokeRect(w.x, w.y, w.w, w.h);
+    ctx.restore();
+  }
+
+  // Simple in-world tutorial hints
+  ctx.save();
+  ctx.font = "13px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(224, 247, 255, 0.85)";
+  ctx.fillText("Move: A/D or Arrows  |  Jump: Space  |  Aim Beam: Mouse", 220, 290);
+  ctx.fillText("Bounce beam off Ice Mirror to melt the Ice Wall!", 1500, 145);
+  ctx.restore();
+}
+
 function render() {
   drawBackground();
 
   ctx.save();
   ctx.translate(-cameraX, 0);
   drawPlatforms();
+  drawPuzzlesAndTutorials();
   drawSpikes();
   drawHeatSources();
   drawCrystals();
