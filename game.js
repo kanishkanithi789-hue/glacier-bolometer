@@ -62,6 +62,7 @@ let lastTime = 0;
 let cameraX = 0;
 let globalTime = 0;
 let levelTime = 0;
+let timeLimit = 120;
 let score = 0;
 let currentLevel = 1;
 
@@ -302,6 +303,7 @@ function loadLevel(lvl) {
   player.checkpointX = 80;
   player.checkpointY = 360;
   levelTime = 0;
+  timeLimit = lvl === 3 ? 180 : lvl === 2 ? 150 : 120;
   if (lvl === 1) score = 0;
 
   const data = lvl === 3 ? level3Data : lvl === 2 ? level2Data : level1Data;
@@ -360,9 +362,11 @@ function spawnParticles(x, y, color, count = 8, speed = 80) {
 
 function updateHUD() {
   scoreCountEl.textContent = `Score: ${score}`;
-  const mins = String(Math.floor(levelTime / 60)).padStart(2, "0");
-  const secs = String(Math.floor(levelTime % 60)).padStart(2, "0");
+  const remaining = Math.max(0, timeLimit - levelTime);
+  const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+  const secs = String(Math.floor(remaining % 60)).padStart(2, "0");
   timerCountEl.textContent = `Time: ${mins}:${secs}`;
+  timerCountEl.style.color = remaining <= 20 ? "#f87171" : "#cdeaff";
 
   const collected = crystals.filter((c) => c.collected).length;
   crystalCountEl.textContent = `Crystals: ${collected} / ${crystals.length}`;
@@ -429,6 +433,16 @@ function update(dt) {
   if (gameState !== "playing") return;
 
   levelTime += dt;
+  if (levelTime >= timeLimit) {
+    gameState = "gameover";
+    updateHUD();
+    overlayTitle.textContent = "TIME EXPIRED!";
+    overlayDesc.textContent = `You ran out of time before discovering all ${heatSources.length} heat sources and reaching the Summit Beacon.`;
+    startBtn.textContent = "Retry Level";
+    nextLevelBtn.style.display = "none";
+    overlay.classList.remove("hidden");
+    return;
+  }
   if (player.invulnTimer > 0) player.invulnTimer -= dt;
 
   // Update moving & crumbling platforms
@@ -611,14 +625,14 @@ function update(dt) {
   const allHeatFound = heatSources.every((h) => h.discovered);
   if (allHeatFound && rectsOverlap(player.x, player.y, player.w, player.h, beacon.x, beacon.y, beacon.w, beacon.h)) {
     gameState = "won";
-    const timeBonus = Math.max(0, Math.round(500 - levelTime * 5));
+    const timeBonus = Math.max(0, Math.round((timeLimit - levelTime) * 5));
     score += timeBonus;
     updateHUD();
     const collected = crystals.filter((c) => c.collected).length;
     const mins = String(Math.floor(levelTime / 60)).padStart(2, "0");
     const secs = String(Math.floor(levelTime % 60)).padStart(2, "0");
     overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE!`;
-    overlayDesc.textContent = `Time: ${mins}:${secs} | Score: ${score} (+${timeBonus} time bonus) | Crystals: ${collected}/${crystals.length} | Heat Sources: ${heatSources.length}/${heatSources.length}`;
+    overlayDesc.textContent = `Clear Time: ${mins}:${secs} | Score: ${score} (+${timeBonus} time bonus) | Crystals: ${collected}/${crystals.length} | Heat Sources: ${heatSources.length}/${heatSources.length}`;
     startBtn.textContent = "Replay";
     nextLevelBtn.style.display = currentLevel < 3 ? "inline-block" : "none";
     overlay.classList.remove("hidden");
