@@ -9,11 +9,12 @@
 <body>
   <div class="game-shell">
     <header class="hud-bar">
-      <div class="hud-title">GLACIER EXPLORER</div>
+      <div class="hud-title" id="levelTitle">GLACIER EXPLORER — LVL 1</div>
       <div class="hud-stats">
+        <span id="scoreCount">Score: 0</span>
+        <span id="timerCount">Time: 00:00</span>
         <span id="crystalCount">Crystals: 0 / 12</span>
         <span id="heatCount">Heat Sources: 0 / 2</span>
-        <span id="zoneLabel">Zone: Frozen Ridge</span>
         <span id="livesCount">Warmth: ♥♥♥</span>
       </div>
     </header>
@@ -38,7 +39,10 @@
           <p style="font-size: 0.85rem; color: #7dd3fc; margin-bottom: 18px;">
             Tip: Bounce your bolometer beam off angled <strong>Ice Mirrors</strong> to reach hidden heat sources and melt blocking <strong>Ice Walls</strong>.
           </p>
-          <button id="startBtn" class="btn-primary">Start Expedition</button>
+          <div style="display: flex; gap: 12px; justify-content: center;">
+            <button id="startBtn" class="btn-primary">Start Expedition</button>
+            <button id="nextLevelBtn" class="btn-primary" style="display: none; background: linear-gradient(135deg, #22c55e, #15803d);">Next Level</button>
+          </div>
         </div>
       </div>
     </div>

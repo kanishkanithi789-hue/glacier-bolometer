@@ -5,9 +5,12 @@ const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlayDesc = document.getElementById("overlayDesc");
 const startBtn = document.getElementById("startBtn");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const levelTitleEl = document.getElementById("levelTitle");
+const scoreCountEl = document.getElementById("scoreCount");
+const timerCountEl = document.getElementById("timerCount");
 const crystalCountEl = document.getElementById("crystalCount");
 const heatCountEl = document.getElementById("heatCount");
-const zoneLabelEl = document.getElementById("zoneLabel");
 const livesCountEl = document.getElementById("livesCount");
 
 const W = canvas.width;
@@ -41,6 +44,9 @@ let gameState = "menu"; // menu | playing | won | gameover
 let lastTime = 0;
 let cameraX = 0;
 let globalTime = 0;
+let levelTime = 0;
+let score = 0;
+let currentLevel = 1;
 
 // Snowflakes & particles
 const snowflakes = Array.from({ length: 110 }, () => ({
@@ -136,7 +142,11 @@ const player = {
   checkpointY: 360,
 };
 
-function resetGame() {
+function loadLevel(lvl) {
+  currentLevel = lvl;
+  levelTitleEl.textContent = `GLACIER EXPLORER — LVL ${lvl}`;
+  nextLevelBtn.style.display = "none";
+
   player.x = 80;
   player.y = 360;
   player.vx = 0;
@@ -147,6 +157,8 @@ function resetGame() {
   player.invulnTimer = 0;
   player.checkpointX = 80;
   player.checkpointY = 360;
+  levelTime = 0;
+  if (lvl === 1) score = 0;
 
   platforms.forEach((p) => {
     if (p.type === "crumble") {
@@ -159,8 +171,17 @@ function resetGame() {
   });
 
   crystals = initialCrystals.map((c) => ({ ...c, collected: false }));
-  heatSources = initialHeatSources.map((h) => ({ ...h, discovered: false, revealAlpha: 0, indicatorTimer: 0 }));
-  iceWalls = initialIceWalls.map((w) => ({ ...w }));
+  heatSources = initialHeatSources.map((h) => ({
+    ...h,
+    x: lvl === 2 ? h.x + 120 : h.x,
+    discovered: false,
+    revealAlpha: 0,
+    indicatorTimer: 0,
+  }));
+  iceWalls = initialIceWalls.map((w) => ({
+    ...w,
+    x: lvl === 2 ? w.x - 40 : w.x,
+  }));
   particles = [];
   cameraX = 0;
   gameState = "playing";
@@ -168,8 +189,16 @@ function resetGame() {
   updateHUD();
 }
 
+function resetGame() {
+  loadLevel(currentLevel);
+}
+
 startBtn.addEventListener("click", () => {
-  resetGame();
+  loadLevel(1);
+});
+
+nextLevelBtn.addEventListener("click", () => {
+  loadLevel(currentLevel === 1 ? 2 : 1);
 });
 
 function spawnParticles(x, y, color, count = 8, speed = 80) {
@@ -190,19 +219,16 @@ function spawnParticles(x, y, color, count = 8, speed = 80) {
 }
 
 function updateHUD() {
+  scoreCountEl.textContent = `Score: ${score}`;
+  const mins = String(Math.floor(levelTime / 60)).padStart(2, "0");
+  const secs = String(Math.floor(levelTime % 60)).padStart(2, "0");
+  timerCountEl.textContent = `Time: ${mins}:${secs}`;
+
   const collected = crystals.filter((c) => c.collected).length;
   crystalCountEl.textContent = `Crystals: ${collected} / ${crystals.length}`;
 
   const discoveredHeat = heatSources.filter((h) => h.discovered).length;
   heatCountEl.textContent = `Heat Sources: ${discoveredHeat} / ${heatSources.length}`;
-
-  if (player.x < 1340) {
-    zoneLabelEl.textContent = "Zone: Frozen Ridge";
-  } else if (player.x < 3030) {
-    zoneLabelEl.textContent = "Zone: Dark Ice Caves";
-  } else {
-    zoneLabelEl.textContent = "Zone: Summit Beacon";
-  }
 
   livesCountEl.textContent = "Warmth: " + "♥".repeat(Math.max(0, player.lives));
 }
@@ -254,6 +280,7 @@ function update(dt) {
 
   if (gameState !== "playing") return;
 
+  levelTime += dt;
   if (player.invulnTimer > 0) player.invulnTimer -= dt;
 
   // Update moving & crumbling platforms
@@ -398,18 +425,26 @@ function update(dt) {
   for (const c of crystals) {
     if (!c.collected && rectsOverlap(player.x, player.y, player.w, player.h, c.x - 12, c.y - 12, 24, 24)) {
       c.collected = true;
+      score += 100;
       spawnParticles(c.x, c.y, "#67e8f9", 12, 110);
       updateHUD();
     }
   }
 
   // Reach summit beacon
-  if (rectsOverlap(player.x, player.y, player.w, player.h, beacon.x, beacon.y, beacon.w, beacon.h)) {
+  const allHeatFound = heatSources.every((h) => h.discovered);
+  if (allHeatFound && rectsOverlap(player.x, player.y, player.w, player.h, beacon.x, beacon.y, beacon.w, beacon.h)) {
     gameState = "won";
+    const timeBonus = Math.max(0, Math.round(500 - levelTime * 5));
+    score += timeBonus;
+    updateHUD();
     const collected = crystals.filter((c) => c.collected).length;
-    overlayTitle.textContent = "EXPEDITION COMPLETE!";
-    overlayDesc.textContent = `You braved the dark ice caves and reached the Summit Beacon with ${collected} of ${crystals.length} crystals!`;
-    startBtn.textContent = "Play Again";
+    const mins = String(Math.floor(levelTime / 60)).padStart(2, "0");
+    const secs = String(Math.floor(levelTime % 60)).padStart(2, "0");
+    overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE!`;
+    overlayDesc.textContent = `Time: ${mins}:${secs} | Score: ${score} (+${timeBonus} time bonus) | Crystals: ${collected}/${crystals.length} | Heat Sources: ${heatSources.length}/${heatSources.length}`;
+    startBtn.textContent = "Replay";
+    nextLevelBtn.style.display = currentLevel === 1 ? "inline-block" : "none";
     overlay.classList.remove("hidden");
   }
 
@@ -433,6 +468,7 @@ function update(dt) {
       if (!h.discovered && segmentCircleIntersect(seg.x1, seg.y1, seg.x2, seg.y2, h.x, h.y, h.r + 8)) {
         h.discovered = true;
         h.indicatorTimer = 2.6;
+        score += 250;
         spawnParticles(h.x, h.y, "#fb923c", 18, 130);
       }
     }
@@ -442,6 +478,7 @@ function update(dt) {
         if (Math.random() < dt * 12) spawnParticles(seg.x2, seg.y2, "#bae6fd", 2, 60);
         if (w.progress >= 0.45) {
           w.melted = true;
+          score += 150;
           spawnParticles(w.x + w.w / 2, w.y + w.h / 2, "#7dd3fc", 20, 140);
         }
       }
