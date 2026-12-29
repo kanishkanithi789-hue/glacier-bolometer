@@ -182,6 +182,72 @@ const level2Data = {
   ],
 };
 
+const level3Data = {
+  platforms: [
+    { x: 0, y: 450, w: 230, h: 120, type: "cave" },
+    { x: 320, y: 395, w: 95, h: 24, type: "ice" },
+    { x: 500, y: 340, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 685, y: 370, w: 170, h: 190, type: "cave" },
+    { x: 945, y: 315, w: 95, h: 24, type: "moving", baseX: 945, range: 70, speed: 2.2, dir: 1 },
+    { x: 1150, y: 355, w: 185, h: 205, type: "cave" },
+    { x: 1430, y: 400, w: 90, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 1620, y: 340, w: 170, h: 220, type: "cave" },
+    { x: 1885, y: 290, w: 95, h: 24, type: "ice" },
+    { x: 2075, y: 350, w: 195, h: 210, type: "cave" },
+    { x: 2370, y: 390, w: 100, h: 24, type: "moving", baseX: 2370, range: 80, speed: 2.4, dir: 1 },
+    { x: 2580, y: 330, w: 175, h: 230, type: "cave" },
+    { x: 2855, y: 280, w: 95, h: 24, type: "crumble", timer: 0, broken: false },
+    { x: 3050, y: 335, w: 165, h: 225, type: "cave" },
+    { x: 3310, y: 280, w: 290, h: 280, type: "cave" },
+  ],
+  spikes: [
+    { x: 745, y: 352, w: 48, h: 18 },
+    { x: 1215, y: 337, w: 54, h: 18 },
+    { x: 1685, y: 322, w: 48, h: 18 },
+    { x: 2645, y: 312, w: 54, h: 18 },
+  ],
+  crystals: [
+    { x: 365, y: 350 }, { x: 545, y: 295 }, { x: 805, y: 325 }, { x: 990, y: 265 },
+    { x: 1280, y: 310 }, { x: 1475, y: 355 }, { x: 1740, y: 295 }, { x: 1930, y: 245 },
+    { x: 2210, y: 305 }, { x: 2420, y: 340 }, { x: 2900, y: 235 }, { x: 3360, y: 235 },
+  ],
+  heatSources: [
+    { x: 810, y: 320, r: 18, label: "Frostbite Vent" },
+    { x: 1290, y: 305, r: 18, label: "Cryo-Thermal Node" },
+    { x: 2225, y: 300, r: 18, label: "Deep Fissure" },
+    { x: 3165, y: 285, r: 18, label: "Heart of the Glacier" },
+  ],
+  mirrors: [
+    { cx: 720, cy: 175, length: 76, angle: 0.68 },
+    { cx: 1190, cy: 165, length: 76, angle: 0.68 },
+    { cx: 2115, cy: 160, length: 76, angle: 0.68 },
+    { cx: 3085, cy: 155, length: 76, angle: 0.68 },
+  ],
+  iceWalls: [
+    { x: 1320, y: 230, w: 24, h: 125, melted: false, progress: 0 },
+    { x: 2255, y: 225, w: 24, h: 125, melted: false, progress: 0 },
+    { x: 3195, y: 210, w: 24, h: 125, melted: false, progress: 0 },
+  ],
+  solidBarriers: [
+    { x: 765, y: 260, w: 22, h: 110 },
+    { x: 1245, y: 245, w: 22, h: 110 },
+    { x: 2175, y: 240, w: 22, h: 110 },
+    { x: 3120, y: 225, w: 22, h: 110 },
+  ],
+  snowObstacles: [
+    { x: 1170, y: 341, r: 14, minX: 1155, maxX: 1310, vx: 120 },
+    { x: 2095, y: 336, r: 14, minX: 2080, maxX: 2245, vx: 135 },
+    { x: 3340, y: 266, r: 15, minX: 3320, maxX: 3425, vx: 140 },
+  ],
+  iceFormations: [
+    { x: 180, y: 450, h: 95 },
+    { x: 700, y: 370, h: 85 },
+    { x: 1640, y: 340, h: 105 },
+    { x: 2600, y: 330, h: 95 },
+    { x: 3070, y: 335, h: 90 },
+  ],
+};
+
 let platforms = [];
 let spikes = [];
 let crystals = [];
@@ -190,6 +256,7 @@ let mirrors = [];
 let iceWalls = [];
 let solidBarriers = [];
 let snowObstacles = [];
+let iceFormations = [];
 const beacon = { x: 3440, y: 195, w: 44, h: 75 };
 
 const player = {
@@ -228,7 +295,7 @@ function loadLevel(lvl) {
   levelTime = 0;
   if (lvl === 1) score = 0;
 
-  const data = lvl === 2 ? level2Data : level1Data;
+  const data = lvl === 3 ? level3Data : lvl === 2 ? level2Data : level1Data;
   platforms = data.platforms.map((p) => ({ ...p }));
   spikes = data.spikes.map((s) => ({ ...s }));
   crystals = data.crystals.map((c) => ({ ...c, collected: false }));
@@ -237,7 +304,8 @@ function loadLevel(lvl) {
   iceWalls = data.iceWalls.map((w) => ({ ...w }));
   solidBarriers = (data.solidBarriers || []).map((b) => ({ ...b }));
   snowObstacles = (data.snowObstacles || []).map((o) => ({ ...o, rot: 0 }));
-  beacon.y = lvl === 2 ? 205 : 195;
+  iceFormations = (data.iceFormations || []).map((f) => ({ ...f }));
+  beacon.y = lvl >= 2 ? 205 : 195;
   particles = [];
   cameraX = 0;
   gameState = "playing";
@@ -254,7 +322,7 @@ startBtn.addEventListener("click", () => {
 });
 
 nextLevelBtn.addEventListener("click", () => {
-  loadLevel(currentLevel === 1 ? 2 : 1);
+  loadLevel(currentLevel < 3 ? currentLevel + 1 : 1);
 });
 
 function spawnParticles(x, y, color, count = 8, speed = 80) {
@@ -528,7 +596,7 @@ function update(dt) {
     overlayTitle.textContent = `LEVEL ${currentLevel} COMPLETE!`;
     overlayDesc.textContent = `Time: ${mins}:${secs} | Score: ${score} (+${timeBonus} time bonus) | Crystals: ${collected}/${crystals.length} | Heat Sources: ${heatSources.length}/${heatSources.length}`;
     startBtn.textContent = "Replay";
-    nextLevelBtn.style.display = currentLevel === 1 ? "inline-block" : "none";
+    nextLevelBtn.style.display = currentLevel < 3 ? "inline-block" : "none";
     overlay.classList.remove("hidden");
   }
 
@@ -675,6 +743,7 @@ function drawMountains(parallax, color, baseY, amp, caveFactor) {
 }
 
 function getCaveFactor(x) {
+  if (currentLevel === 3) return 1;
   if (x < 1200) return 0;
   if (x < 1450) return (x - 1200) / 250;
   if (x < 2900) return 1;
@@ -1078,12 +1147,13 @@ function drawCaveLighting() {
 
   const screenX = player.x - cameraX + player.w / 2;
   const screenY = player.y + 12;
+  const lightRadius = currentLevel === 3 ? 185 : 240;
 
   ctx.save();
-  const rad = ctx.createRadialGradient(screenX, screenY, 35, screenX, screenY, 240);
+  const rad = ctx.createRadialGradient(screenX, screenY, 30, screenX, screenY, lightRadius);
   rad.addColorStop(0, "rgba(0, 0, 0, 0)");
-  rad.addColorStop(0.55, `rgba(3, 8, 16, ${0.45 * caveFactor})`);
-  rad.addColorStop(1, `rgba(2, 6, 12, ${0.84 * caveFactor})`);
+  rad.addColorStop(0.55, `rgba(3, 8, 16, ${(currentLevel === 3 ? 0.65 : 0.45) * caveFactor})`);
+  rad.addColorStop(1, `rgba(2, 6, 12, ${(currentLevel === 3 ? 0.94 : 0.84) * caveFactor})`);
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
@@ -1115,6 +1185,24 @@ function drawParticles() {
 }
 
 function drawPuzzlesAndTutorials() {
+  // Mysterious glowing ice formations (Level 3)
+  for (const f of iceFormations) {
+    ctx.save();
+    const glow = 0.45 + Math.sin(globalTime * 2.5 + f.x) * 0.2;
+    ctx.fillStyle = `rgba(103, 232, 249, ${glow * 0.35})`;
+    ctx.strokeStyle = `rgba(167, 139, 250, ${glow})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(f.x - 16, f.y);
+    ctx.lineTo(f.x - 4, f.y - f.h);
+    ctx.lineTo(f.x + 12, f.y - f.h * 0.65);
+    ctx.lineTo(f.x + 20, f.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Reflective Ice Mirrors (rotatable panels)
   for (const m of mirrors) {
     const ep = getMirrorEndpoints(m);
