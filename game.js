@@ -65,7 +65,7 @@ let levelTime = 0;
 let score = 0;
 let currentLevel = 1;
 
-// Snowflakes & particles
+// Snowflakes, fog banks & particles
 const snowflakes = Array.from({ length: 110 }, () => ({
   x: Math.random() * W,
   y: Math.random() * H,
@@ -73,6 +73,15 @@ const snowflakes = Array.from({ length: 110 }, () => ({
   speedY: 25 + Math.random() * 55,
   speedX: -15 - Math.random() * 25,
   alpha: 0.35 + Math.random() * 0.55,
+}));
+
+const fogBanks = Array.from({ length: 14 }, (_, i) => ({
+  x: i * 280,
+  y: 190 + (i % 3) * 75,
+  rx: 150 + (i % 4) * 35,
+  ry: 55 + (i % 3) * 18,
+  speed: 22 + (i % 3) * 10,
+  alpha: 0.16 + (i % 3) * 0.05,
 }));
 
 let particles = [];
@@ -390,6 +399,14 @@ function update(dt) {
       s.x = Math.random() * W;
     }
     if (s.x < 0) s.x = W;
+  }
+
+  // Update drifting fog banks
+  for (const f of fogBanks) {
+    f.x += f.speed * dt;
+    if (f.x - f.rx > WORLD_WIDTH) {
+      f.x = -f.rx;
+    }
   }
 
   // Update particles
@@ -865,7 +882,9 @@ function drawHeatSources() {
     ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Discovery indicator ring & label
+    // Discovery indicator ring & label (gradually obscured by drifting fog)
+    const fogObscure = getFogDensityAt(h.x, h.y - 20);
+    ctx.globalAlpha = h.revealAlpha * Math.max(0.12, 1 - fogObscure);
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "#fdba74";
     ctx.lineWidth = 1.5;
@@ -1159,6 +1178,34 @@ function drawCaveLighting() {
   ctx.restore();
 }
 
+function getFogDensityAt(x, y) {
+  let density = 0;
+  for (const f of fogBanks) {
+    const dx = (x - f.x) / f.rx;
+    const dy = (y - f.y) / f.ry;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < 1) {
+      density += (1 - distSq) * 0.85;
+    }
+  }
+  return Math.min(0.85, density);
+}
+
+function drawFog() {
+  ctx.save();
+  for (const f of fogBanks) {
+    const grad = ctx.createRadialGradient(f.x, f.y, 10, f.x, f.y, f.rx);
+    grad.addColorStop(0, `rgba(186, 230, 253, ${f.alpha})`);
+    grad.addColorStop(0.6, `rgba(148, 163, 184, ${f.alpha * 0.5})`);
+    grad.addColorStop(1, "rgba(148, 163, 184, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(f.x, f.y, f.rx, f.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawSnow() {
   const caveFactor = getCaveFactor(player.x);
   if (caveFactor > 0.85) return;
@@ -1291,6 +1338,7 @@ function render() {
   drawPlayer();
   drawBolometer();
   drawParticles();
+  drawFog();
   ctx.restore();
 
   drawCaveLighting();
