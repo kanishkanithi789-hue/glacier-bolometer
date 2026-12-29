@@ -6,6 +6,7 @@ const overlayTitle = document.getElementById("overlayTitle");
 const overlayDesc = document.getElementById("overlayDesc");
 const startBtn = document.getElementById("startBtn");
 const crystalCountEl = document.getElementById("crystalCount");
+const heatCountEl = document.getElementById("heatCount");
 const zoneLabelEl = document.getElementById("zoneLabel");
 const livesCountEl = document.getElementById("livesCount");
 
@@ -99,6 +100,11 @@ const initialCrystals = [
 ];
 
 let crystals = [];
+const initialHeatSources = [
+  { x: 1540, y: 318, r: 18, label: "Geothermal Vent" },
+  { x: 2510, y: 328, r: 18, label: "Thermal Core" },
+];
+let heatSources = [];
 const beacon = { x: 3440, y: 195, w: 44, h: 75 };
 
 const player = {
@@ -142,6 +148,7 @@ function resetGame() {
   });
 
   crystals = initialCrystals.map((c) => ({ ...c, collected: false }));
+  heatSources = initialHeatSources.map((h) => ({ ...h, discovered: false, revealAlpha: 0, indicatorTimer: 0 }));
   particles = [];
   cameraX = 0;
   gameState = "playing";
@@ -173,6 +180,9 @@ function spawnParticles(x, y, color, count = 8, speed = 80) {
 function updateHUD() {
   const collected = crystals.filter((c) => c.collected).length;
   crystalCountEl.textContent = `Crystals: ${collected} / ${crystals.length}`;
+
+  const discoveredHeat = heatSources.filter((h) => h.discovered).length;
+  heatCountEl.textContent = `Heat Sources: ${discoveredHeat} / ${heatSources.length}`;
 
   if (player.x < 1340) {
     zoneLabelEl.textContent = "Zone: Frozen Ridge";
@@ -396,6 +406,23 @@ function update(dt) {
   const worldMouseY = mouse.y;
   mouse.angle = Math.atan2(worldMouseY - sensorY, worldMouseX - sensorX);
 
+  // Check if bolometer beam reaches any hidden heat sources
+  const beam = castBolometerBeam(sensorX, sensorY, mouse.angle, 720);
+  for (const h of heatSources) {
+    if (!h.discovered && segmentCircleIntersect(sensorX, sensorY, beam.endX, beam.endY, h.x, h.y, h.r + 8)) {
+      h.discovered = true;
+      h.indicatorTimer = 2.6;
+      spawnParticles(h.x, h.y, "#fb923c", 18, 130);
+    }
+    if (h.discovered) {
+      h.revealAlpha = Math.min(1, h.revealAlpha + dt * 2.5);
+      if (h.indicatorTimer > 0) h.indicatorTimer -= dt;
+      if (Math.random() < dt * 6) {
+        spawnParticles(h.x + (Math.random() - 0.5) * 14, h.y - 4, "#f97316", 1, 35);
+      }
+    }
+  }
+
   updateHUD();
 }
 
@@ -556,6 +583,68 @@ function drawSpikes() {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+  }
+}
+
+function segmentCircleIntersect(x1, y1, x2, y2, cx, cy, r) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(cx - x1, cy - y1) <= r;
+  let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const nearX = x1 + t * dx;
+  const nearY = y1 + t * dy;
+  return Math.hypot(cx - nearX, cy - nearY) <= r;
+}
+
+function drawHeatSources() {
+  for (const h of heatSources) {
+    if (!h.discovered) continue;
+
+    const pulse = 1 + Math.sin(globalTime * 6) * 0.14;
+    ctx.save();
+    ctx.globalAlpha = h.revealAlpha;
+
+    // Outer orange thermal aura
+    const aura = ctx.createRadialGradient(h.x, h.y, 4, h.x, h.y, 46 * pulse);
+    aura.addColorStop(0, "rgba(255, 165, 0, 0.9)");
+    aura.addColorStop(0.45, "rgba(249, 115, 22, 0.45)");
+    aura.addColorStop(1, "rgba(249, 115, 22, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 46 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing orange core
+    ctx.shadowColor = "#f97316";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "#fb923c";
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 10 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Discovery indicator ring & label
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#fdba74";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 24, globalTime * 1.5, globalTime * 1.5 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffedd5";
+    ctx.fillText(h.indicatorTimer > 0 ? "HEAT SOURCE DISCOVERED!" : h.label, h.x, h.y - 30);
+
+    ctx.restore();
   }
 }
 
@@ -765,6 +854,7 @@ function render() {
   ctx.translate(-cameraX, 0);
   drawPlatforms();
   drawSpikes();
+  drawHeatSources();
   drawCrystals();
   drawBeacon();
   drawPlayer();
