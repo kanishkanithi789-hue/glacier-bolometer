@@ -35,6 +35,23 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR" && gameState !== "menu") {
     resetGame();
   }
+  if (e.code === "KeyE" && gameState === "playing") {
+    rotateNearestMirror();
+  }
+});
+
+canvas.addEventListener("mousedown", (e) => {
+  if (gameState !== "playing") return;
+  const rect = canvas.getBoundingClientRect();
+  const clickX = ((e.clientX - rect.left) / rect.width) * W + cameraX;
+  const clickY = ((e.clientY - rect.top) / rect.height) * H;
+  for (const m of mirrors) {
+    if (Math.hypot(clickX - m.cx, clickY - m.cy) <= 44) {
+      m.angle += Math.PI / 12;
+      spawnParticles(m.cx, m.cy, "#7dd3fc", 8, 70);
+      break;
+    }
+  }
 });
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
@@ -94,8 +111,8 @@ const level1Data = {
     { x: 2510, y: 328, r: 18, label: "Thermal Core" },
   ],
   mirrors: [
-    { x1: 1440, y1: 170, x2: 1500, y2: 220 },
-    { x1: 2440, y1: 165, x2: 2505, y2: 215 },
+    { cx: 1470, cy: 195, length: 76, angle: 0.68 },
+    { cx: 2472, cy: 190, length: 76, angle: 0.68 },
   ],
   iceWalls: [
     { x: 1600, y: 240, w: 24, h: 120, melted: false, progress: 0 },
@@ -140,9 +157,9 @@ const level2Data = {
     { x: 3085, y: 295, r: 18, label: "Abyssal Core" },
   ],
   mirrors: [
-    { x1: 1160, y1: 160, x2: 1225, y2: 210 },
-    { x1: 2060, y1: 155, x2: 2125, y2: 205 },
-    { x1: 2980, y1: 150, x2: 3045, y2: 200 },
+    { cx: 1192, cy: 185, length: 76, angle: 0.68 },
+    { cx: 2092, cy: 180, length: 76, angle: 0.68 },
+    { cx: 3012, cy: 175, length: 76, angle: 0.68 },
   ],
   iceWalls: [
     { x: 1320, y: 235, w: 24, h: 125, melted: false, progress: 0 },
@@ -803,6 +820,34 @@ function drawBeacon() {
   ctx.restore();
 }
 
+function getMirrorEndpoints(m) {
+  const half = m.length / 2;
+  return {
+    x1: m.cx - Math.cos(m.angle) * half,
+    y1: m.cy - Math.sin(m.angle) * half,
+    x2: m.cx + Math.cos(m.angle) * half,
+    y2: m.cy + Math.sin(m.angle) * half,
+  };
+}
+
+function rotateNearestMirror() {
+  const px = player.x + player.w / 2;
+  const py = player.y + player.h / 2;
+  let best = null;
+  let bestDist = 140;
+  for (const m of mirrors) {
+    const d = Math.hypot(px - m.cx, py - m.cy);
+    if (d < bestDist) {
+      bestDist = d;
+      best = m;
+    }
+  }
+  if (best) {
+    best.angle += Math.PI / 12;
+    spawnParticles(best.cx, best.cy, "#7dd3fc", 8, 70);
+  }
+}
+
 function castBolometerBeam(originX, originY, angle, maxDist = 720, maxBounces = 3) {
   const segments = [];
   let cx = originX;
@@ -824,11 +869,12 @@ function castBolometerBeam(originX, originY, angle, maxDist = 720, maxBounces = 
       // Check reflective ice mirrors
       let bounced = false;
       for (const m of mirrors) {
-        const hitPt = lineIntersect(x, y, nx, ny, m.x1, m.y1, m.x2, m.y2);
+        const ep = getMirrorEndpoints(m);
+        const hitPt = lineIntersect(x, y, nx, ny, ep.x1, ep.y1, ep.x2, ep.y2);
         if (hitPt) {
           segments.push({ x1: cx, y1: cy, x2: hitPt.x, y2: hitPt.y, hit: true });
-          const mx = m.x2 - m.x1;
-          const my = m.y2 - m.y1;
+          const mx = ep.x2 - ep.x1;
+          const my = ep.y2 - ep.y1;
           const len = Math.hypot(mx, my) || 1;
           let normX = -my / len;
           let normY = mx / len;
@@ -1029,8 +1075,9 @@ function drawParticles() {
 }
 
 function drawPuzzlesAndTutorials() {
-  // Reflective Ice Mirrors
+  // Reflective Ice Mirrors (rotatable panels)
   for (const m of mirrors) {
+    const ep = getMirrorEndpoints(m);
     ctx.save();
     ctx.shadowColor = "#7dd3fc";
     ctx.shadowBlur = 10;
@@ -1038,9 +1085,16 @@ function drawPuzzlesAndTutorials() {
     ctx.lineWidth = 6;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(m.x1, m.y1);
-    ctx.lineTo(m.x2, m.y2);
+    ctx.moveTo(ep.x1, ep.y1);
+    ctx.lineTo(ep.x2, ep.y2);
     ctx.stroke();
+
+    // Pivot hub
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(m.cx, m.cy, 5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
